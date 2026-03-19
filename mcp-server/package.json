@@ -1,0 +1,17 @@
+{
+  "name": "claude-mascot-mcp",
+  "version": "1.0.0",
+  "description": "VOICEVOX MCP server with desktop mascot lip sync",
+  "type": "module",
+  "main": "index.js",
+  "bin": {
+    "claude-mascot-mcp": "index.js"
+  },
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^0.5.0",
+    "axios": "^1.6.0"
+  }
+}

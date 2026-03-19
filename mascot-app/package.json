@@ -1,0 +1,12 @@
+{
+  "name": "claude-mascot-app",
+  "version": "1.0.0",
+  "description": "Desktop mascot for Claude Code with VOICEVOX lip sync",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^41.0.3"
+  }
+}

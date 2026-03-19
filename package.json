@@ -1,0 +1,10 @@
+{
+  "name": "claude-mascot",
+  "version": "1.0.0",
+  "description": "Desktop mascot for Claude Code with VOICEVOX lip sync",
+  "scripts": {
+    "setup": "cd mascot-app && npm install electron --save-dev && cd ../mcp-server && npm install",
+    "mascot": "cd mascot-app && npx electron .",
+    "mcp": "node mcp-server/index.js"
+  }
+}

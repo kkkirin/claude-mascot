@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    * { margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      user-select: none;
+      -webkit-app-region: drag;
+    }
+
+    #mascot {
+      position: relative;
+      width: 300px;
+      height: 400px;
+      -webkit-app-region: drag;
+      cursor: grab;
+    }
+
+    #mascot:active {
+      cursor: grabbing;
+    }
+
+    #mascot img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    #body-layer {
+      animation: breathBody 3.5s ease-in-out infinite;
+      transform-origin: bottom center;
+    }
+
+    #head-layer, #eye-layer, #mouth-layer {
+      animation: breathHead 3.5s ease-in-out infinite;
+      transform-origin: bottom center;
+    }
+
+    @keyframes breathBody {
+      0%, 100% { transform: translateY(0px) scaleY(1); }
+      50% { transform: translateY(-1px) scaleY(1.005); }
+    }
+
+    @keyframes breathHead {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+
+    .speaking #body-layer {
+      animation: speakBody 0.3s ease-in-out infinite;
+      transform-origin: bottom center;
+    }
+
+    .speaking #head-layer,
+    .speaking #eye-layer,
+    .speaking #mouth-layer {
+      animation: speakHead 0.3s ease-in-out infinite;
+      transform-origin: bottom center;
+    }
+
+    @keyframes speakBody {
+      0%, 100% { transform: translateY(0px) scaleY(1); }
+      50% { transform: translateY(0px) scaleY(1.003); }
+    }
+
+    @keyframes speakHead {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-1px); }
+    }
+  </style>
+</head>
+<body>
+  <div id="mascot">
+    <img id="body-layer" src="assets/body.png" alt="body">
+    <img id="head-layer" src="assets/head.png" alt="head">
+    <img id="eye-layer" src="assets/eye_close.png" alt="eyes" style="opacity: 0;">
+    <img id="mouth-layer" src="assets/mouth_open.png" alt="mouth" style="opacity: 0;">
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+    const eyeLayer = document.getElementById('eye-layer');
+    const mouthLayer = document.getElementById('mouth-layer');
+    const mascot = document.getElementById('mascot');
+
+    // --- Right-click to resize ---
+    document.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      ipcRenderer.send('show-context-menu');
+    });
+
+    ipcRenderer.on('scale-changed', (event, scale) => {
+      mascot.style.width = (300 * scale) + 'px';
+      mascot.style.height = (400 * scale) + 'px';
+    });
+
+    // --- Blink ---
+    function blink() {
+      eyeLayer.style.opacity = '1';
+      setTimeout(() => {
+        eyeLayer.style.opacity = '0';
+      }, 120);
+    }
+
+    function scheduleBlink() {
+      const interval = 2000 + Math.random() * 4000;
+      setTimeout(() => {
+        blink();
+        scheduleBlink();
+      }, interval);
+    }
+    scheduleBlink();
+
+    // --- Speaking (lip sync) ---
+    let speakingInterval = null;
+    let speakTimeout = null;
+
+    function startSpeaking() {
+      mascot.classList.add('speaking');
+      if (speakingInterval) clearInterval(speakingInterval);
+      let mouthOpen = false;
+      speakingInterval = setInterval(() => {
+        mouthOpen = !mouthOpen;
+        mouthLayer.style.opacity = mouthOpen ? '1' : '0';
+      }, 120);
+    }
+
+    function stopSpeaking() {
+      mascot.classList.remove('speaking');
+      if (speakingInterval) {
+        clearInterval(speakingInterval);
+        speakingInterval = null;
+      }
+      mouthLayer.style.opacity = '0';
+    }
+
+    // --- HTTP Server to receive speak commands ---
+    const http = require('http');
+    const MASCOT_PORT = 18920;
+
+    const server = http.createServer((req, res) => {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+      if (req.method === 'OPTIONS') {
+        res.writeHead(200);
+        res.end();
+        return;
+      }
+
+      if (req.method === 'POST' && req.url === '/speak') {
+        let body = '';
+        req.on('data', chunk => body += chunk);
+        req.on('end', () => {
+          try {
+            const data = JSON.parse(body);
+            const duration = data.duration || 3000;
+
+            startSpeaking();
+
+            if (speakTimeout) clearTimeout(speakTimeout);
+            speakTimeout = setTimeout(() => {
+              stopSpeaking();
+            }, duration);
+
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ status: 'ok' }));
+          } catch (e) {
+            res.writeHead(400);
+            res.end(JSON.stringify({ error: e.message }));
+          }
+        });
+      } else if (req.method === 'POST' && req.url === '/stop') {
+        stopSpeaking();
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ status: 'stopped' }));
+      } else {
+        res.writeHead(404);
+        res.end('Not found');
+      }
+    });
+
+    server.listen(MASCOT_PORT, '127.0.0.1', () => {
+      console.log(`Mascot API listening on http://127.0.0.1:${MASCOT_PORT}`);
+    });
+
+    server.on('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        console.log('Mascot already running, closing this instance');
+        window.close();
+      }
+    });
+  </script>
+</body>
+</html>
